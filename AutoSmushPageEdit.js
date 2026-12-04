@@ -6,7 +6,7 @@
 $(document).ready(function () {
     "use strict";
 
-    // CSRF token for POST requests (standard PW pattern)
+    // CSRF token for POST requests
     var $postToken = $("input._post_token");
     var csrfName = $postToken.attr("name");
     var csrfValue = $postToken.val();

@@ -1,78 +1,59 @@
 # AutoSmush
 
-Optimize/compress images automatically on upload, resize and crop, manually by clicking the button or link for each image or variation, and in bulk mode for all images sitewide.
+AutoSmush makes ProcessWire image files smaller. It can optimize uploads and resized images automatically, optimize one image at a time, or process existing images across the site.
 
-In **Automatic Mode in Admin (backend)**, images are automatically optimized on upload, with no user intervention required. Variations created on resize/crop and admin thumbnails can also be optimized automatically.
+## Quick setup
 
-In **Automatic Mode in Templates (frontend API)**, images are optimized when you call image-specific methods in template files.
+Requires ProcessWire 3.0.212 or later and PHP 8.1 or later.
 
-In **Manual mode**, a separate button/link is added so you can optimize a specific image or image variation when needed.
+1. Copy AutoSmush to `/site/modules/AutoSmush`. In ProcessWire Admin, open **Modules**, click **Refresh**, then **Install**.
+2. In the AutoSmush settings, pick when to optimize and choose **Where to optimize** for each section you use.
+3. To start automatically optimizing uploads, open **Automatic optimization**, enable **Optimize images uploaded in Admin**, and save.
 
-In **Bulk mode**, all images, all variations or both can be optimized in one click.
+## Where to optimize
 
-Each mode has its own set of options.
+| Choice | What happens |
+| --- | --- |
+| **Online with reSmush.it** | AutoSmush sends JPEG, PNG and GIF images under 5 MB to reSmush.it and downloads the optimized image. Choose this only for images you are comfortable sending to a third party. The free API is for personal use. For business or commercial use, contact reSmush.it. [reSmush.it terms](https://resmush.it/terms-and-conditions/) |
+| **On this server** | Images stay on your server and are processed using the optimizing tools available on the web server. Install the tools for the image formats you use. |
 
-### Automatic Mode in Admin (backend)
-Before any optimization happens, select the relevant **actions**:
+## When to optimize
 
-- **Optimize on upload:** Every uploaded image is optimized automatically.
+| Setting | What it does |
+| --- | --- |
+| **Automatic optimization** | In Admin, optimize uploads or resized and cropped copies, including thumbnails. From template code, optimize images when they’re added, resized or cropped. |
+| **Manual optimization** | Add an **Optimize** action to the page editor, the variations dialog, or both. |
+| **Bulk optimization** | Optimize existing images or their resized copies on selected pages or across the site. |
 
-- **Preserve original:** The uploaded image is saved with a `.autosmush` extension before optimization. When the original image is deleted, the backup is also deleted. This action is active only when **Optimize on upload** is enabled.
+For Admin uploads, **Keep a backup of images uploaded in Admin** keeps a copy such as `photo-autosmush_original.jpg` before optimization. **JPG quality** defaults to 90. Lower values can make files smaller at the cost of image quality.
 
-- **Optimize variations:** Cropped/resized images (variations) are optimized automatically. Admin thumbnails are also optimized.
+If an image fails to optimize, check **Setup → Logs → autosmush**.
 
-- **Optimize variationsCI3:** Images cropped/resized with CroppableImage3 are optimized automatically. This action is available only if the `FieldtypeCroppableImage3` module is installed.
+## Run bulk optimization
 
-### Automatic Mode in Templates (frontend API)
-Before any optimization happens, select the relevant **actions**:
+1. Under **Bulk optimization**, choose **Where to optimize** and select **Optimize existing images**, **Optimize resized copies**, or both.
+2. Use **Filter images by page** to narrow the run. Leave the filter blank for a sitewide run.
+3. Click **Save**, then **Start bulk optimization**.
 
-- **Optimize on Pageimage->url():** *EXPERIMENTAL* A variation is created and served when the `url()` method is used, e.g. `echo $page->images->first()->url` returns `/site/assets/files/1234/myfile.-autosmush.jpg`.
+**Bulk optimization replaces image files in place.**
 
-- **Optimize on Pageimage->add():** The image is optimized when you call the `add()` method, e.g. `$page->images->add("/path/to/file")`.
+## Set up optimization tools
 
-- **Optimize on Pageimage->size()/width()/height()/crop():** The image is optimized when resized by any method that calls `ImageSizer::resize()`.
+Install the optimization tools on the web server:
 
-### Manual mode
-A button or a link is added to the page edit and/or variations modal:
+| Format | Install |
+| --- | --- |
+| JPEG | [jpegoptim](https://github.com/tjko/jpegoptim) |
+| PNG | [Oxipng](https://github.com/oxipng/oxipng) |
+| GIF | [gifsicle](https://www.lcdf.org/gifsicle/) |
+| SVG | [Node.js](https://nodejs.org/) |
 
-- **Add button/link to image edit page:** When you edit a page with an image field, a link or button (depending on ProcessWire version) is added so you can optimize an individual image.
+On Windows, use native `.exe` files. AutoSmush ships its SVGO helper for both Windows and Unix. It uses the installed Node.js runtime and preserves SVG IDs by default.
 
-- **Add button to variations modal:** When you edit a page with an image field and click the variations link/button, a modal opens showing all variations of the original image. A button is added there so you can optimize selected variations.
+PHP must allow `proc_open()`, `proc_get_status()`, `proc_terminate()`, `proc_close()` and `hrtime()`. See **Tools installed on this server** in the Autosmush module settings for the search paths.
 
-### Bulk mode
-All images and/or all variations can be optimized in one click. This processes images sitewide, so use with caution. If you have many images, the process may take some time.
+## License and support
 
-- **Optimize originals:** Optimize uploaded images.
+[MIT license](LICENSE). Copyright © 2016–2026 Roland Toth and Matjaž Potočnik.
 
-- **Optimize variations:** Optimize cropped/resized images (variations).
-
-### Engines
-Currently, there are two methods available to optimize images:
-
-- **reShmush.it online service**: A free third-party service for online image optimization. It uses several well-known algorithms such as pngquant, jpegoptim, and optipng. After an image is uploaded to your web server, it is uploaded again to reSmush.it for processing, then the optimized image is downloaded back. Large images may take longer because of upload/download time. There is a 5 MB upload limit per file and no limit on the number of uploaded images. It is not recommended for private or sensitive material.
-
-- **web server optimizers**: Images are processed by [Image Optimizer](https://github.com/psliwa/image-optimizer), a bundled PHP library that uses executables on your web server: jpegoptim and jpegtran for JPG, pngquant/pngcrush/pngout/advpng for PNG, gifsicle for GIF, and svgo for SVG. Images stay on your web server and are not uploaded to an external service. See the installation section for details.
-
-### Compression level
-The image compression level can be set in the **JPG quality** setting. It applies to reSmush.it (for all supported image types) and jpegoptim (for JPG only). A lower quality value results in a smaller file size but also lower image quality. Values between 75 and 95 are common. Enter 100 for lossless optimization. EXIF data is preserved where possible (at least for jpegoptim and reSmush.it).
-
-### Advanced options for server tools
-Here you can see the paths where optimizers are searched for. A table of available optimizers is also displayed. You can enable **Optimizers chaining**. If this option is unchecked (default), only the first available optimizer runs. If checked, all available optimizers run one after another.
-
-### Installation
-Copy the files to `/site/modules/AutoSmush`, log in to ProcessWire admin, open the Modules page, click **Refresh**, and then click **Install**.
-
-Installing this module creates `/site/assets/autosmush`, which is deleted on uninstall. The folder must be writable by the web server user. The log file is `/site/logs/autosmush.txt`.
-
-When using **server tools**, you must install image optimizer executables. AutoSmush searches for them in the `PATH` environment variable, the ProcessWire root directory, the site's templates directory, and the site's assets directory. Windows binaries (except svgo) are bundled in the `windows_binaries` folder and are detected automatically, so no special installation is required on Windows. On Unix systems, at least the basic binaries can be installed with `sudo apt-get install jpegoptim optipng gifsicle`, or built from source: [jpegoptim][1], [optipng][2], [gifsicle][3]. You also need PHP with `exec()` enabled. In shared hosting environments, `exec()` is often disabled when PHP runs as a module, but may be allowed when PHP runs as (Fast)CGI.
-
-### License
-Copyright (c) 2016-2019 Roland Toth and Matjaž Potočnik.  
-Github: https://github.com/matjazpotocnik/AutoSmush  
-Support: https://processwire.com/talk/topic/14818-auto-smush/
-
-Licensed under the MIT license. See the LICENSE file for details.
-
-[1]: http://freecode.com/projects/jpegoptim/
-[2]: http://optipng.sourceforge.net/
-[3]: http://www.lcdf.org/gifsicle/
+[ProcessWire support thread](https://processwire.com/talk/topic/14818-auto-smush/)
