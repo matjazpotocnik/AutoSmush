@@ -1,5 +1,17 @@
 # Changelog
 
+### 2.1.1 (2026-12-05)
+- When optimizing variations, skip files listed in the page's file or image fields, even if their names look like resized or cropped copies. You can still select an original image to optimize it.
+
+### 2.1.0 (2026-11-19)
+- Remove the ImageOptimizer PHP library and its Symfony dependencies. AutoSmush now runs local optimizers directly.
+- Optimize JPEG, PNG and GIF with jpegoptim, Oxipng and gifsicle installed on your server. Windows executables are no longer bundled.
+- Use the included SVGO helper with installed Node.js on Windows and Unix. SVG IDs are preserved by default.
+- Run optimizers from a writable ProcessWire temporary directory and log more detail when a tool fails.
+- Remove experimental optimization when reading an image URL.
+- Rename **Engine** to **Where to optimize** and simplify setup instructions.
+- Add the **Optimize Checked** action through a form hook so it does not depend on admin theme markup.
+
 ### 2.0.1 (2026-08-17)
 - security: require POST + CSRF token + logged-in user for AJAX endpoints
 - security: require superuser for bulk optimization
