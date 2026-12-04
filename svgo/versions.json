@@ -1,0 +1,25 @@
+{
+  "svgo": {
+    "package": "svgo",
+    "version": "4.1.0",
+    "source": "https://registry.npmjs.org/svgo/-/svgo-4.1.0.tgz",
+    "integrity": "sha512-bkxnTg1kSU0guhIBmibA6UUhrQmPVA1XsQLN+ylCd+UWzbnLkySOcXpyk1mrl05f+pcaCx2eHb+sp6BgMZWX+Q==",
+    "files": [
+      {
+        "file": "SVGO-LICENSE",
+        "bytes": 1064,
+        "sha256": "d2b5640808aeec9c243152ae733cf9cca3a86189ad7817bf50335290dbb31012"
+      },
+      {
+        "file": "svgo.bundle.mjs",
+        "bytes": 805016,
+        "sha256": "76a415be3ead7a8b0e109c77b7b20cec478c46fe8a09a1b1ad42a80ecd91b0ee"
+      },
+      {
+        "file": "SVGO-package.json",
+        "bytes": 3402,
+        "sha256": "53c7c535e709c16f6c459a174dbe9ceec555614134f6b7b79838cd7f97bae7cd"
+      }
+    ]
+  }
+}
