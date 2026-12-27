@@ -17,6 +17,8 @@ Requires ProcessWire 3.0.212 or later and PHP 8.1 or later.
 | **Online with reSmush.it** | AutoSmush sends JPEG, PNG and GIF images under 5 MB to reSmush.it and downloads the optimized image. Choose this only for images you are comfortable sending to a third party. The free API is for personal use. For business or commercial use, contact reSmush.it. [reSmush.it terms](https://resmush.it/terms-and-conditions/) |
 | **On this server** | Images stay on your server and are processed using the optimizing tools available on the web server. Install the tools for the image formats you use. |
 
+reSmush.it is the default optimizer in all three modes. On a fresh install, only manual optimization is enabled; images are not sent until someone uses an optimization action or enables automatic optimization.
+
 ## When to optimize
 
 | Setting | What it does |
@@ -25,7 +27,7 @@ Requires ProcessWire 3.0.212 or later and PHP 8.1 or later.
 | **Manual optimization** | Add an **Optimize** action to the page editor, the variations dialog, or both. |
 | **Bulk optimization** | Optimize existing images or their resized copies on selected pages or across the site. |
 
-For Admin uploads, **Keep a backup of images uploaded in Admin** keeps a copy such as `photo-autosmush_original.jpg` before optimization. **JPG quality** defaults to 90. Lower values can make files smaller at the cost of image quality.
+Only automatic Admin uploads can keep a backup. **Keep a backup of images uploaded in Admin** saves a copy such as `photo-autosmush_original.jpg` alongside the image before optimization. The copy keeps the original metadata and follows the same file access rules. **JPG quality** defaults to 90. Lower values can make files smaller at the cost of image quality.
 
 If an image fails to optimize, check **Setup → Logs → autosmush**.
 
@@ -50,7 +52,7 @@ Install the optimization tools on the web server:
 
 On Windows, use native `.exe` files. AutoSmush ships its SVGO helper for both Windows and Unix. It uses the installed Node.js runtime and preserves SVG IDs by default.
 
-PHP must allow `proc_open()`, `proc_get_status()`, `proc_terminate()`, `proc_close()` and `hrtime()`. See **Tools installed on this server** in the Autosmush module settings for the search paths.
+PHP must allow `proc_open()`, `proc_get_status()`, `proc_terminate()`, `proc_close()` and `hrtime()`. See **Image optimizers installed on this server** in the AutoSmush module settings for the search paths.
 
 ## License and support
 

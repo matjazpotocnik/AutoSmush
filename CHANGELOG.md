@@ -1,5 +1,14 @@
 # Changelog
 
+### 2.1.2 (2026-12-27)
+- Use HTTPS for reSmush.it, skip SVGs, and reject downloads that don't match the original format and size.
+- Fix optimizing copies of resized images.
+- Fix the upload spinner and the **Optimized on upload** label.
+- Keep CroppableImage optimization separate from other admin resizing.
+- Respect manual settings and accept requests only from the admin module page.
+- Prevent outdated CSS and JavaScript from being cached.
+- Clarify defaults, backups and installed tools in the README.
+
 ### 2.1.1 (2026-12-05)
 - When optimizing variations, skip files listed in the page's file or image fields, even if their names look like resized or cropped copies. You can still select an original image to optimize it.
 

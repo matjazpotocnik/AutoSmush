@@ -20,7 +20,7 @@ use Exception;
  * AutoSmush
  * Optimize images
  *
- * @version 2.1.1
+ * @version 2.1.2
  * @author Roland Toth (tpr)
  * @author Matjaz Potocnik (matjazp)
  * @link https://github.com/matjazpotocnik/AutoSmush
@@ -40,7 +40,7 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 			'title'    => 'Auto Smush',
 			'class'    => 'AutoSmush',
 			'author'   => 'Roland Toth, Matjaž Potočnik, AI',
-			'version'  => '2.1.1',
+			'version'  => '2.1.2',
 			'summary'  => 'Optimize/compress images automatically on upload, resize and crop, ' .
 										'manually by clicking the button or link for each image or variation, ' .
 										'and in bulk mode for all images sitewide.',
@@ -56,8 +56,8 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 	/**
 	 * Module configuration values
 	 */
-	const WEBSERVICE = 'http://api.resmush.it/ws.php?exif=true&img=';
-	const WEBSERVICE_NOEXIF = 'http://api.resmush.it/ws.php?img=';
+	const WEBSERVICE = 'https://api.resmush.it/ws.php?exif=true&img=';
+	const WEBSERVICE_NOEXIF = 'https://api.resmush.it/ws.php?img=';
 	const API_SIZELIMIT = 5242880; // 5 MB limit
 	const API_ALLOWED_EXTENSIONS = 'png, jpg, jpeg, gif';
 	const JPG_QUALITY_DEFAULT = '90';
@@ -108,10 +108,10 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 	private $isOptimizeNeeded = false;
 
 	/**
-	 * Indicator if image was optimized on upload
-	 * @var boolean
+	 * Images optimized on upload in this request.
+	 * @var array<string, true>
 	 */
-	private $isOptimizedOnUpload = false;
+	private array $optimizedOnUpload = [];
 
 	/**
 	 * This module config data
@@ -241,11 +241,13 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 		$config = $this->wire()->config;
 		$input = $this->wire()->input;
 		$page = $this->wire()->page;
+		$isAdmin = ($page->template == 'admin');
+		$process = $page->process;
 
 		$this->checkOptimizers();
 
 		// handle ajax optimization calls
-		if($input->get('name') === "$this") {
+		if($isAdmin && ($process === 'ProcessModule' || $process instanceof ProcessModule) && $input->get('name') === "$this") {
 
 			$mode = $input->get('mode');
 
@@ -266,9 +268,12 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 
 			// add assets
 			$this->wire()->modules->get('JqueryMagnific');
-			$config->scripts->add("{$config->urls->siteModules}$this/$this.js");
-			$config->styles->add("{$config->urls->siteModules}$this/$this.css");
+			$config->scripts->add($this->assetUrl("$this.js"));
+			$config->styles->add($this->assetUrl("$this.css"));
 		}
+
+		$actions = $this->configData['optAutomaticAction'];
+		$optimizeUploads = !$config->demo && $isAdmin && in_array('optimize_originals', $actions, true);
 
 		// add optimize button/link in manual mode on page/image edit
 		if($page->process === 'ProcessPageEdit' || $page->process === 'ProcessPageEditImageSelect') {
@@ -278,25 +283,23 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 			if(in_array('optimize_variations', $this->configData['optManualAction'])) {
 				$this->addHookBefore('InputfieldForm::renderOrProcessReady', $this, 'addOptButtonVariations');
 			}
-			if(in_array('optimize_originals', $this->configData['optManualAction']) ||
+			if($optimizeUploads || in_array('optimize_originals', $this->configData['optManualAction']) ||
 				in_array('optimize_variations', $this->configData['optManualAction'])) {
-				$config->scripts->add("{$config->urls->siteModules}$this/{$this}PageEdit.js");
+				$config->scripts->add($this->assetUrl("{$this}PageEdit.js"));
 			}
 		}
 
 		// disable automatic mode when site is in demo mode
 		if($config->demo) return;
 
-		// is this check enough?
-		$isAdmin = ($page->template == 'admin');
-		$actions = $this->configData['optAutomaticAction'];
-
 		// optimize images in auto mode on resize in admin
 		if($isAdmin &&
 			(in_array('optimize_variations', $actions) || in_array('optimize_variationsCI3', $actions))) {
 			//$this->log->save("addhookafter ImageSizer::resize and Pageimage::size in admin");
 			$this->addHookAfter('ImageSizer::resize', $this, 'checkOptimizeNeeded');
-			$this->addHookAfter('Pageimage::size', $this, 'optimizeOnResize');
+			if(in_array('optimize_variations', $actions, true)) {
+				$this->addHookAfter('Pageimage::size', $this, 'optimizeOnResize');
+			}
 			if((
 				$this->wire()->modules->isInstalled('FieldtypeCroppableImage4') ||
 				$this->wire()->modules->isInstalled('FieldtypeCroppableImage3')
@@ -321,7 +324,7 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 
 		// optimize images in auto mode on upload in admin
 		// should I hook only in ProcessPageEdit?
-		if($isAdmin && in_array('optimize_originals', $actions)) {
+		if($optimizeUploads) {
 			//$this->log->save("addhookbefore InputfieldFile::fileAdded in admin");
 			$this->addHookBefore('InputfieldFile::fileAdded', $this, 'optimizeOnUpload', ['priority'=>200]); //in admin
 			$config->js('uploadSpinnerMsg', $this->_('Optimizing'));
@@ -336,6 +339,15 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 			$this->addHookAfter('Pagefile::install', $this, 'optimizeOnAdd', ['priority'=>200]);
 		}
 
+	}
+
+	private function assetUrl(string $filename): string {
+		$config = $this->wire()->config;
+		$url = "{$config->urls->siteModules}$this/$filename";
+		if(method_exists($config, 'versionUrl')) return $config->versionUrl($url, true);
+
+		$mtime = @filemtime(__DIR__ . '/' . $filename);
+		return $mtime === false ? $url : "$url?v=$mtime";
 	}
 
 	/**
@@ -503,7 +515,9 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 
 		// optimize
 		$result = $this->optimize($img, true, $mode);
-		if(is_array($result) && $result['error'] === null) $this->isOptimizedOnUpload = true;
+		if($isAdminUpload && is_array($result) && $result['error'] === null && $result['skipped'] === null && (int) $result['percentNew'] > 0) {
+			$this->optimizedOnUpload[$img->filename] = true;
+		}
 	}
 
 	/**
@@ -531,7 +545,7 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 		$id = $img->page->id;
 		$url = "{$this->wire()->config->urls->admin}module/edit?name=$this&mode=optimize&id=$id&file=$id,{$img->basename}";
 		$optimizing = $this->_('Optimizing');
-		$text = $this->isOptimizedOnUpload ? $this->_('Optimized on upload') : $this->_('Optimize');
+		$text = isset($this->optimizedOnUpload[$img->filename]) ? $this->_('Optimized on upload') : $this->_('Optimize');
 		$rawButtonClass = $event->arguments(3);
 		$buttonClass = is_string($rawButtonClass) ? $rawButtonClass : '';
 		$icon = "<span class='fa fa-leaf'></span>";
@@ -648,10 +662,10 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 		// this doesn't work with CroppableImage3
 		//$img = wire('modules')->get('ProcessPageEditImageSelect')->getPageImage($getVariations);
 
-		$actions = $this->configData['optBulkAction'];
+		$actions = $this->configData[$isBulk ? 'optBulkAction' : 'optManualAction'];
 		$myimage = $this->resolveRequestedImage($page,
-			$isBulk ? in_array('optimize_originals', $actions, true) : !$getVariations,
-			$isBulk ? in_array('optimize_variations', $actions, true) : $getVariations);
+			($isBulk || !$getVariations) && in_array('optimize_originals', $actions, true),
+			($isBulk || $getVariations) && in_array('optimize_variations', $actions, true));
 
 		if(!$myimage) {
 			$file = $fileName;
@@ -711,7 +725,7 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 			if($status['skipped'] !== null) {
 				@clearstatcache(true, $myimage->filename);
 				$size = @filesize($myimage->filename) ?: 0;
-				echo $getVariations ? wireBytesStr($size) : $this->_('Already optimal (below threshold)');
+				echo $getVariations ? wireBytesStr($size) : ($status['skipped'] === 'below threshold' ? $this->_('Already optimal (below threshold)') : $status['skipped']);
 				exit(0);
 			}
 		}
@@ -980,6 +994,11 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 			// use resmush.it web service
 			$opt = "reSmush.it ($mode): ";
 
+			if($img->ext === 'svg') {
+				$status['skipped'] = 'SVG is not supported by reSmush.it';
+				return $status;
+			}
+
 			if($img->filesize >= self::API_SIZELIMIT) {
 				$error = 'Error optimizing ' . $img->filename . ', file larger then ' . self::API_SIZELIMIT . ' bytes';
 				$this->logError($opt . $error);
@@ -1032,13 +1051,18 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 				$tmpFile = $img->filename . '.' . bin2hex(random_bytes(4)) . '.autosmush.tmp';
 				try {
 					// download to a temporary file beside the original, then replace the original
-					// only after a successful, non-empty download: WireHttp opens the destination
+					// only after checking the downloaded image: WireHttp opens the destination
 					// with 'wb' and deletes it on failure, so downloading over the live image
 					// could destroy it on a transient failure
 					if(!$demo) {
 						$http->download($dest, $tmpFile);
 						$tmpSize = @filesize($tmpFile);
 						if($tmpSize === false || $tmpSize === 0) throw new WireException('Downloaded file is empty');
+						$originalInfo = @getimagesize($img->filename);
+						$downloadInfo = @getimagesize($tmpFile);
+						if(!$originalInfo || !$downloadInfo || array_slice($downloadInfo, 0, 3) !== array_slice($originalInfo, 0, 3)) {
+							throw new WireException('Downloaded file does not match the original image format and dimensions');
+						}
 						if(!@rename($tmpFile, $img->filename)) throw new WireException('Could not replace original file');
 					}
 					//$percentNew = 100 - (int) ($response->dest_size / $response->src_size * 100);
@@ -1708,9 +1732,12 @@ class AutoSmush extends FieldtypeImage implements Module, ConfigurableModule {
 		if(!$allowVariations) return null;
 
 		$base = substr($filename, 0, -(strlen($ext) + 1));
-		$lastPos = strrpos($base, '.');
-		if($lastPos === false) return null;
-		$original = $files[substr($base, 0, $lastPos) . '.' . $ext] ?? null;
+		$original = null;
+		while(($lastPos = strrpos($base, '.')) !== false) {
+			$base = substr($base, 0, $lastPos);
+			$original = $files[$base . '.' . $ext] ?? null;
+			if($original !== null) break;
+		}
 		if(!$original instanceof Pageimage || !$this->isVariation($original->basename, $filename)) return null;
 		if($returnParent) return $original;
 
